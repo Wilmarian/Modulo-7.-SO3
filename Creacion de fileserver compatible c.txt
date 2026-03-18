@@ -1,0 +1,41 @@
+ Creacion de fileserver compatible con Windows utilizando SAMBA
+
+# 1. INSTALACIÓN DE PAQUETES
+sudo dnf install -y samba samba-common-tools samba-client
+
+# 2. CREACIÓN DE USUARIO Y DIRECTORIO
+# (Si el usuario1 ya existe, ignora la línea de useradd)
+sudo useradd usuario1
+sudo mkdir -p /srv/samba/compartido
+sudo chown -R usuario1:usuario1 /srv/samba/compartido
+sudo chmod -R 775 /srv/samba/compartido
+
+# 3. CONFIGURACIÓN DE CONTRASEÑA SAMBA (Interactivos)
+# Te pedirá que escribas la contraseña para el acceso de red
+sudo smbpasswd -a usuario1
+
+# 4. CONFIGURACIÓN DEL ARCHIVO smb.conf
+# Este comando añade la carpeta compartida al final del archivo automáticamente
+sudo bash -c 'cat >> /etc/samba/smb.conf <<EOF
+
+[Compartido]
+    path = /srv/samba/compartido
+    browseable = yes
+    writable = yes
+    guest ok = no
+    valid users = usuario1
+EOF'
+
+# 5. FIREWALL Y SELINUX (Permisos de Red y Seguridad)
+sudo firewall-cmd --permanent --add-service=samba
+sudo firewall-cmd --reload
+sudo setsebool -P samba_enable_home_dirs on
+sudo semanage fcontext -a -t samba_share_t "/srv/samba/compartido(/.*)?"
+sudo restorecon -R -v /srv/samba/compartido
+
+# 6. INICIAR Y HABILITAR SERVICIOS
+sudo systemctl enable --now smb nmb
+
+# 7. VERIFICACIÓN FINAL
+sudo testparm
+sudo systemctl status smb

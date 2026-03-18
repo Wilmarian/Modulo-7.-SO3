@@ -1,0 +1,63 @@
+# --- LIMPIEZA PREVIA ---
+sudo rm -rf /home/w20252251/OS3
+sudo sed -i '/OS3/d' /etc/exports
+
+# --- PASO 1: Instalar y activar servicios ---
+# Sirve para descargar las herramientas de red y asegurar que el servidor arranque solo.
+sudo dnf install nfs-utils -y
+sudo systemctl enable --now nfs-server
+sudo systemctl start nfs-server
+
+# --- PASO 2: Crear directorio y los 100 archivos ---
+# Crea la carpeta física y genera los 100 archivos "Adrian" de un solo golpe.
+sudo mkdir -p /home/w20252251/OS3
+cd /home/w20252251/OS3
+sudo touch Adrian{1..100}.txt
+
+# --- PASO 3: Asignar permisos y exportar ---
+# 'nobody' permite que el cliente entre sin errores de usuario. 
+# '777' da permisos totales para que puedas leer y escribir desde la otra PC.
+sudo chown -R nobody:nobody /home/w20252251/OS3
+sudo chmod 777 /home/w20252251/OS3
+echo "/home/w20252251/OS3 192.168.157.159(rw,sync,no_root_squash,no_subtree_check)" | sudo tee /etc/exports
+sudo exportfs -rav
+
+# --- PASO 4: Firewall ---
+# Abre los "huecos" en la seguridad para que el cliente pueda conectarse.
+sudo firewall-cmd --permanent --add-service={nfs,mountd,rpc-bind}
+sudo firewall-cmd --reload
+
+# Verificación: Debe aparecer tu ruta compartida aquí
+sudo exportfs -v
+
+
+Máquina 2
+
+
+# --- LIMPIEZA PREVIA ---
+sudo umount -l /mnt/OS3
+sudo rm -rf /mnt/OS3
+sudo sed -i '/OS3/d' /etc/fstab
+
+# --- PASO 1: Instalar y crear punto de montaje ---
+# Crea la carpeta vacía que servirá de "ventana" para ver los archivos del servidor.
+sudo dnf install nfs-utils -y
+sudo mkdir -p /mnt/OS3
+
+# --- PASO 2: Montar manualmente ---
+# Conecta la carpeta del servidor (158) con tu carpeta local (/mnt/OS3).
+sudo mount -t nfs 192.168.157.158:/home/w20252251/OS3 /mnt/OS3
+
+# --- PASO 3: Configurar montaje permanente (fstab) ---
+# ESTO ES LO QUE HACE QUE FUNCIONE AL REINICIAR.
+echo "192.168.157.158:/home/w20252251/OS3 /mnt/OS3 nfs defaults 0 0" | sudo tee -a /etc/fstab
+
+# --- PASO 4: Verificación ---
+df -h | grep OS3
+ls /mnt/OS3
+
+
+
+
+sudo reboot
+ls /mnt/OS3
